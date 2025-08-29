@@ -1,0 +1,612 @@
+{% extends "base_header.html" %}
+{% load custom_filters %}
+{% load humanize %}
+
+{% block content %}
+{% include "header.html" %}
+
+{% block extra_head %}
+<style>
+    .chart-container {
+        position: relative;
+        width: 100%;
+        min-height: 300px;
+    }
+
+    canvas {
+        width: 100% !important;
+        height: 100% !important;
+    }
+
+    /* News card styling */
+    .news-item {
+        transition: all 0.2s ease;
+    }
+
+    .news-item:hover {
+        background-color: #f8f9fa;
+    }
+
+    #stockNews {
+        scrollbar-width: thin;
+    }
+
+    #stockNews::-webkit-scrollbar {
+        width: 6px;
+    }
+
+    #stockNews::-webkit-scrollbar-thumb {
+        background-color: #9b9b9b;
+        border-radius: 3px;
+    }
+
+    .news-item img {
+        border-radius: 4px;
+    }
+
+    .news-item a {
+        text-decoration: none;
+        color: #212529;
+    }
+
+    .news-item a:hover {
+        color: #0d6efd;
+    }
+
+    .media {
+        transition: all 0.2s ease;
+    }
+
+    .media:hover {
+        background-color: #f8f9fa;
+    }
+
+    .card-body {
+        overflow-y: auto;
+        max-height: 400px;
+    }
+
+    .card-body::-webkit-scrollbar {
+        width: 6px;
+    }
+
+    .card-body::-webkit-scrollbar-thumb {
+        background-color: #d1d1d1;
+        border-radius: 3px;
+    }
+
+    .media img {
+        border-radius: 4px;
+    }
+
+    /* Updated softer header colors */
+    .card-header.bg-primary {
+        background-color: white !important;  /* Soft blue */
+        color: #fff;
+    }
+    
+    .card-header.bg-info {
+        background-color: white !important;  /* Soft teal */
+        color: #fff;
+    }
+    
+    /* Optional: softer background for the page */
+    body {
+        background-color: #f8f9fa;
+    }
+    
+    /* Softer card shadows */
+    .card {
+        box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+        border: none;
+    }
+    
+    /* Softer table headers */
+    .thead-light th {
+        background-color: #f1f5f9;
+        color: #4a5568;
+    }
+    
+    /* Softer alert colors */
+    .alert-info {
+        background-color: #ebf8ff;
+        border-color: #bee3f8;
+        color: #4a5568;
+    }
+</style>
+
+{% endblock %}
+
+<div class="container-fluid mt-4">
+    <!-- Stock Selection Form -->
+    <div class="card mb-4">
+        <div class="card-header" style="background-color: white; color: white;">
+            <h5 class="mb-0">Stock Selection</h5>
+        </div>
+        <div class="card-body">
+            <form method="get" class="form-inline">
+                <div class="form-group mr-3">
+                    <label for="symbol" class="mr-2">Stock Symbol:</label>
+                    <select class="form-control" id="symbol" name="symbol">
+                        {% for stock in all_stocks %}
+                            <option value="{{ stock }}" {% if stock == selected_symbol %}selected{% endif %}>{{ stock }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="form-group mr-3">
+                    <label for="period" class="mr-2">Time Period:</label>
+                    <select class="form-control" id="period" name="period">
+                        <option value="1mo" {% if selected_period == '1mo' %}selected{% endif %}>1 Month</option>
+                        <option value="6mo" {% if selected_period == '6mo' %}selected{% endif %}>6 Months</option>
+                        <option value="1y" {% if selected_period == '1y' %}selected{% endif %}>1 Year</option>
+                    </select>
+                </div>
+                <button type="submit" class="btn btn-primary">Analyze</button>
+            </form>
+        </div>
+    </div>
+
+    {% if error %}
+        <div class="alert alert-danger">{{ error }}</div>
+    {% else %}
+        <!-- Stock Overview -->
+        <div class="row mb-4">
+            <div class="col-md-4">
+                <div class="card h-100">
+                    <div class="card-header bg-info text-white">
+                        <h5 class="mb-0">{{ trend_data.name }} ({{ trend_data.symbol }})</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between">
+                            <div>
+                                <h2 class="mb-0">${{ trend_data.current_price|floatformat:2 }}</h2>
+                                {% with change=trend_data.current_price|subtract:trend_data.previous_close %}
+                                {% with pct_change=change|divide:trend_data.previous_close|multiply:100 %}
+                                <span class="{% if pct_change >= 0 %}text-success{% else %}text-danger{% endif %}">
+                                    {{ pct_change|floatformat:2 }}%
+                                    ({{ change|floatformat:2 }})
+                                </span>
+                                {% endwith %}
+                                {% endwith %}
+                            </div>
+                        <div class="text-right">
+                            <div>Sector: {{ trend_data.sector }}</div>
+                            <div>Industry: {{ trend_data.industry }}</div>
+                        </div>
+                        </div>
+                        <hr>  <!-- Fixed from <hp> -->
+                        <div class="row">
+                            <div class="col-6">
+                                <div class="small">Market Cap</div>
+                                <div class="font-weight-bold">${{ trend_data.market_cap|intword }}</div>
+                            </div>
+                            <div class="col-6">
+                                <div class="small">P/E Ratio</div>
+                                <div class="font-weight-bold">{{ trend_data.pe_ratio|floatformat:2 }}</div>
+                            </div>
+                            <div class="col-6 mt-2">
+                                <div class="small">52W High</div>  <!-- Fixed from "52M High" -->
+                                <div class="font-weight-bold">${{ trend_data.52_week_high|floatformat:2 }}</div>
+                            </div>
+                            <div class="col-6 mt-2">
+                                <div class="small">52W Low</div>
+                                <div class="font-weight-bold">${{ trend_data.52_week_low|floatformat:2 }}</div>
+                            </div>
+                            <div class="col-6 mt-2">
+                                <div class="small">Beta</div>
+                                <div class="font-weight-bold">{{ trend_data.beta|floatformat:2 }}</div>
+                            </div>
+                            <div class="col-6 mt-2">
+                                <div class="small">YTD Return</div>
+                                <div class="font-weight-bold {% if trend_data.ytd_return >= 0 %}text-success{% else %}text-danger{% endif %}">
+                                    {{ trend_data.ytd_return|floatformat:2 }}%
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- News Card -->
+            <div class="col-md-8">
+                <div class="card shadow-sm h-100">
+                    <div class="card-header bg-info text-white">
+                        <h5 class="mb-0">Latest News</h5>
+                    </div>
+                    <div class="card-body">
+                        {% for news in stock_news %}
+                        <div class="mb-3 media">
+                            {% if news.thumbnail %}
+                            <img src="{{ news.thumbnail }}" class="mr-3" width="64" alt="News thumbnail">
+                            {% endif %}
+                            <div class="media-body">
+                                <div class="d-flex justify-content-between">
+                                    <div>
+                                        <a href="{{ news.url }}" target="_blank" class="text-dark">
+                                            <strong>{{ news.title }}</strong><br>
+                                            <span>{{ news.description }}</span>
+                                        </a>
+                                    </div>
+                                    <div class="text-right">
+                                        <small>{{ news.source }} | {{ news.time }}</small>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        {% if not forloop.last %}<hr>{% endif %}
+                        {% empty %}
+                        <div class="alert alert-warning">No news available for {{ selected_symbol }}</div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Price Trend Chart -->
+            <div class="card mb-4">
+                <div class="card-header" style="background-color: white; color: white;">
+                    <h5 class="mb-0">Price Trend with Moving Averages</h5>
+                </div>
+                <div class="card-body">
+                    <canvas id="mainTrendChart" height="300"></canvas>
+                </div>
+            </div>
+
+            <!-- Volume Chart -->
+            <div class="card mb-4">
+                <div class="card-header" style="background-color: white; color: white;">
+                    <h5 class="mb-0">Volume Analysis</h5>
+                </div>
+                <div class="card-body">
+                    <canvas id="volumeAnalysisChart" height="250"></canvas>
+                </div>
+            </div>
+
+            <!-- Performance Chart -->
+            <div class="card mb-4">
+                <div class="card-header" style="background-color: white; color: white;">
+                    <h5 class="mb-0">Recent Performance</h5>
+                </div>
+                <div class="card-body">
+                    <canvas id="performanceChart" height="250"></canvas>
+                </div>
+            </div>
+        </div>
+        
+
+        <!-- Trend Analysis Story -->
+        <div class="card mb-4">
+            <div class="card-header" style="background-color: white; color: white;">
+                <h5 class="mb-0">Trend Analysis Story</h5>
+            </div>
+            <div class="card-body">
+                <div id="trendStory">
+                    <!-- Dynamic content will be inserted here by JavaScript -->
+                    <p class="text-muted">Loading analysis...</p>
+                </div>
+            </div>
+        </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+
+
+// Initialize news when page loads
+document.addEventListener('DOMContentLoaded', function() {
+    const symbol = '{{ selected_symbol }}';
+    
+    try {
+        // Single declaration of trendData
+        const trendData = JSON.parse('{{ trend_data_json|escapejs }}'.replace(/NaN/g,'null'));
+        const selectedPeriod = document.getElementById('period').value;
+        
+        if (!trendData || !trendData.hist_1y) {
+            throw new Error('No valid chart data available');
+        }
+
+        // Helper function to filter data based on period
+        function filterDataByPeriod(data, period) {
+            const allData = {
+                dates: [...data.hist_1y.dates],
+                prices: [...data.hist_1y.prices],
+                volumes: [...data.hist_1y.volumes],
+                ma50: [...data.hist_1y.ma50],
+                ma200: [...data.hist_1y.ma200]
+            };
+            
+            if (period === '1y') return allData;
+            
+            // Calculate slice points
+            let slicePoint = 0;
+            if (period === '1mo') slicePoint = -30; // Last 30 days
+            if (period === '6mo') slicePoint = -180; // Last ~6 months
+            
+            return {
+                dates: allData.dates.slice(slicePoint),
+                prices: allData.prices.slice(slicePoint),
+                volumes: allData.volumes.slice(slicePoint),
+                ma50: allData.ma50.slice(slicePoint),
+                ma200: allData.ma200.slice(slicePoint)
+            };
+        }
+
+        // Get filtered data
+        const filteredData = filterDataByPeriod(trendData, selectedPeriod);
+        
+        // Helper function to create/update charts
+        function createOrUpdateChart(canvasId, config) {
+            const canvas = document.getElementById(canvasId);
+            if (!canvas) {
+                console.error('Canvas element not found:', canvasId);
+                return null;
+            }
+            
+            const existingChart = Chart.getChart(canvas);
+            if (existingChart) {
+                existingChart.destroy();
+            }
+            
+            try {
+                return new Chart(canvas.getContext('2d'), config);
+            } catch (e) {
+                console.error('Error creating chart on', canvasId, ':', e);
+                return null;
+            }
+        }
+        
+        // 1. Main Trend Chart
+        createOrUpdateChart('mainTrendChart', {
+            type: 'line',
+            data: {
+                labels: filteredData.dates,
+                datasets: [
+                    {
+                        label: 'Closing Price',
+                        data: filteredData.prices,
+                        borderColor: 'rgba(54, 162, 235, 1)',
+                        backgroundColor: 'rgba(54, 162, 235, 0.1)',
+                        borderWidth: 2,
+                        fill: true
+                    },
+                    {
+                        label: '50-Day MA',
+                        data: filteredData.ma50,
+                        borderColor: 'rgba(255, 99, 132, 1)',
+                        backgroundColor: 'rgba(255, 99, 132, 0.1)',
+                        borderWidth: 1,
+                        borderDash: [5, 5]
+                    },
+                    {
+                        label: '200-Day MA',
+                        data: filteredData.ma200,
+                        borderColor: 'rgba(75, 192, 192, 1)',
+                        backgroundColor: 'rgba(75, 192, 192, 0.1)',
+                        borderWidth: 1,
+                        borderDash: [5, 5]
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: {
+                        beginAtZero: false,
+                        title: {
+                            display: true,
+                            text: 'Price ($)'
+                        }
+                    },
+                    x: {
+                        title: {
+                            display: true,
+                            text: 'Date'
+                        }
+                    }
+                }
+            }
+        });
+        
+        // 2. Volume Analysis Chart
+        createOrUpdateChart('volumeAnalysisChart', {
+            type: 'bar',
+            data: {
+                labels: filteredData.dates,
+                datasets: [{
+                    label: 'Volume',
+                    data: filteredData.volumes,
+                    backgroundColor: 'rgba(153, 102, 255, 0.7)'
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        title: {
+                            display: true,
+                            text: 'Volume'
+                        }
+                    }
+                }
+            }
+        });
+        
+        // 3. Performance Chart
+        const perfValues = filteredData.prices.map((price, i, arr) => {
+            return i > 0 ? ((price - arr[i-1])/arr[i-1]*100) : 0;
+        });
+        
+        createOrUpdateChart('performanceChart', {
+            type: 'line',
+            data: {
+                labels: filteredData.dates,
+                datasets: [{
+                    label: 'Daily Return %',
+                    data: perfValues,
+                    borderColor: 'rgba(255, 159, 64, 1)',
+                    backgroundColor: 'rgba(255, 159, 64, 0.1)',
+                    borderWidth: 2,
+                    tension: 0.1
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: {
+                        title: {
+                            display: true,
+                            text: 'Daily Return (%)'
+                        }
+                    }
+                }
+            }
+        });
+        
+        // Generate trend story with filtered data
+        generateTrendStory(trendData, filteredData);
+        
+        // Add event listener for period change
+        document.getElementById('period').addEventListener('change', function() {
+            const newPeriod = this.value;
+            const newFilteredData = filterDataByPeriod(trendData, newPeriod);
+            
+            // Update charts with new data
+            updateCharts(newFilteredData);
+            
+            // Update trend story
+            generateTrendStory(trendData, newFilteredData);
+        });
+        
+        function updateCharts(data) {
+            // Update Main Trend Chart
+            const mainChart = Chart.getChart('mainTrendChart');
+            if (mainChart) {
+                mainChart.data.labels = data.dates;
+                mainChart.data.datasets[0].data = data.prices;
+                mainChart.data.datasets[1].data = data.ma50;
+                mainChart.data.datasets[2].data = data.ma200;
+                mainChart.update();
+            }
+            
+            // Update Volume Chart
+            const volumeChart = Chart.getChart('volumeAnalysisChart');
+            if (volumeChart) {
+                volumeChart.data.labels = data.dates;
+                volumeChart.data.datasets[0].data = data.volumes;
+                volumeChart.update();
+            }
+            
+            // Update Performance Chart
+            const perfChart = Chart.getChart('performanceChart');
+            if (perfChart) {
+                const newPerfValues = data.prices.map((price, i, arr) => {
+                    return i > 0 ? ((price - arr[i-1])/arr[i-1]*100) : 0;
+                });
+                perfChart.data.labels = data.dates;
+                perfChart.data.datasets[0].data = newPerfValues;
+                perfChart.update();
+            }
+        }
+        
+    } catch (error) {
+        console.error('Chart error:', error);
+        document.getElementById('trendStory').innerHTML = `
+            <div class="alert alert-danger">
+                Error loading charts: ${error.message}
+            </div>`;
+    }
+});
+
+// Modified generateTrendStory to use filtered data
+function generateTrendStory(data, filteredData) {
+    const storyEl = document.getElementById('trendStory');
+    let story = `<h4>${data.name} (${data.symbol}) Trend Analysis</h4>`;
+        
+    // Price movement analysis
+    const priceChange = data.current_price - data.previous_close;
+    const priceChangePct = (priceChange / data.previous_close * 100).toFixed(2);
+    
+    story += `<p>The stock is currently trading at $${data.current_price.toFixed(2)}, `;
+    if (priceChange >= 0) {
+        story += `<span class="text-success">up ${priceChangePct}%</span> from yesterday's close.`;
+    } else {
+        story += `<span class="text-danger">down ${Math.abs(priceChangePct)}%</span> from yesterday's close.`;
+    }
+    
+    // Moving average analysis
+    const currentPrice = data.current_price;
+    const ma50 = data.hist_1y.ma50[data.hist_1y.ma50.length - 1];
+    const ma200 = data.hist_1y.ma200[data.hist_1y.ma200.length - 1];
+    
+    story += `<p>The 50-day moving average is at $${ma50.toFixed(2)} and the 200-day moving average is at $${ma200.toFixed(2)}. `;
+    
+    if (currentPrice > ma50 && currentPrice > ma200) {
+        story += `The stock is trading above both moving averages, indicating a strong bullish trend.`;
+    } else if (currentPrice > ma50 && currentPrice < ma200) {
+        story += `The stock is between the moving averages, suggesting potential consolidation.`;
+    } else if (currentPrice < ma50 && currentPrice > ma200) {
+        story += `The stock is showing some weakness but remains above the long-term average.`;
+    } else {
+        story += `The stock is trading below both moving averages, indicating bearish sentiment.`;
+    }
+    
+    // 52-week range analysis
+    const rangePct = ((currentPrice - data['52_week_low']) / (data['52_week_high'] - data['52_week_low']) * 100).toFixed(1);
+    story += `<p>The stock is currently at ${rangePct}% of its 52-week range ($${data['52_week_low'].toFixed(2)} - $${data['52_week_high'].toFixed(2)}). `;
+    
+    if (rangePct > 70) {
+        story += `This is near the high end of its range, which could indicate potential resistance.`;
+    } else if (rangePct < 30) {
+        story += `This is near the low end of its range, which could indicate potential support.`;
+    } else {
+        story += `This is in the middle of its range, showing balanced trading.`;
+    }
+    
+    // Volume analysis (simple)
+    const volumes = data.hist_1y.volumes;
+    const avgVolume = volumes.reduce((a, b) => a + b, 0) / volumes.length;
+    const recentVolume = volumes[volumes.length - 1];
+    
+    story += `<p>Recent trading volume was ${(recentVolume / 1000000).toFixed(1)}M shares, `;
+    if (recentVolume > avgVolume * 1.5) {
+        story += `which is significantly higher than the average volume of ${(avgVolume / 1000000).toFixed(1)}M shares, suggesting strong interest.`;
+    } else if (recentVolume < avgVolume * 0.7) {
+        story += `which is below the average volume of ${(avgVolume / 1000000).toFixed(1)}M shares, indicating lighter trading.`;
+    } else {
+        story += `which is in line with the average volume of ${(avgVolume / 1000000).toFixed(1)}M shares.`;
+    }
+    
+    // YTD performance
+    story += `<p>Year-to-date, the stock has `;
+    if (data.ytd_return >= 0) {
+        story += `<span class="text-success">gained ${data.ytd_return.toFixed(2)}%</span>, `;
+    } else {
+        story += `<span class="text-danger">lost ${Math.abs(data.ytd_return).toFixed(2)}%</span>, `;
+    }
+    
+    // Sector/industry context
+    story += `while operating in the ${data.sector} sector (${data.industry} industry).</p>`;
+    
+    // Final summary
+    story += `<div class="alert alert-info mt-3"><strong>Summary:</strong> `;
+    if (currentPrice > ma50 && currentPrice > ma200 && priceChange > 0) {
+        story += `${data.symbol} is in a strong uptrend with positive momentum.`;
+    } else if (currentPrice < ma50 && currentPrice < ma200 && priceChange < 0) {
+        story += `${data.symbol} is in a strong downtrend with negative momentum.`;
+    } else {
+        story += `${data.symbol} is showing mixed signals with no clear trend direction.`;
+    }
+    story += `</div>`;
+    
+    storyEl.innerHTML = story;
+    }
+ 
+</script>
+{% endblock %}

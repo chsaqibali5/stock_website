@@ -1,0 +1,226 @@
+{% extends "base_header.html" %}
+{% load humanize %}
+
+{% block extra_head %}
+<style>
+    .chart-container {
+    position: relative;
+    width: 100%;
+    min-height: 400px;
+    }
+
+    #macdChart {
+        margin-top: -10px;
+    }
+
+    .macd-signal-card {
+        transition: all 0.3s ease;
+    }
+
+    .macd-signal-card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+    }
+</style>
+
+{% endblock %}
+
+{% block content %}
+{% include "header.html" %}
+
+<div class="container-fluid mt-4">
+    <!-- Stock Selection -->
+    <div class="card mb-4">
+        <div class="card-header">
+            <h5 class="mb-0">MACD Analysis</h5>
+        </div>
+        <div class="card-body">
+            <form method="get" class="form-inline">
+                <div class="form-group mr-3 mb-2">
+                    <label for="symbol" class="mr-2">Stock Symbol:</label>
+                    <select class="form-control" id="symbol" name="symbol">
+                        {% for stock in all_stocks %}
+                            <option value="{{ stock }}" {% if stock == selected_symbol %}selected{% endif %}>{{ stock }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="form-group mr-3 mb-2">
+                    <label for="range" class="mr-2">Time Range:</label>
+                    <select class="form-control" id="range" name="range">
+                        <option value="1mo" {% if selected_range == '1mo' %}selected{% endif %}>1 Month</option>
+                        <option value="6mo" {% if selected_range == '6mo' %}selected{% endif %}>6 Months</option>
+                        <option value="1y" {% if selected_range == '1y' %}selected{% endif %}>1 Year</option>
+                        <option value="5y" {% if selected_range == '5y' %}selected{% endif %}>5 Years</option>
+                        <option value="max" {% if selected_range == 'max' %}selected{% endif %}>Max</option>
+                    </select>
+                </div>
+                <button type="submit" class="btn btn-primary mb-2">Analyze</button>
+            </form>
+        </div>
+    </div>
+
+    {% if error %}
+        <div class="alert alert-danger">{{ error }}</div>
+    {% else %}
+        <!-- MACD Chart -->
+        <div class="card mb-4">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">{{ stock_info.name }} ({{ stock_info.symbol }}) - MACD (12,26,9)</h5>
+                <div>
+                    <span class="badge bg-primary me-2">Current: ${{ stock_info.price }}</span>
+                    <span class="badge {% if macd_data.current.histogram > 0 %}bg-success{% else %}bg-danger{% endif %}">
+                        Histogram: {{ macd_data.current.histogram|floatformat:2 }}
+                    </span>
+                </div>
+            </div>
+            <div class="card-body">
+                <div class="chart-container" style="height: 600px;">
+                    <canvas id="macdChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- MACD Signals -->
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">MACD Signals</h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-4">
+                        <div class="card h-100">
+                            <div class="card-body text-center">
+                                <h6>Current MACD</h6>
+                                <h3 class="{% if macd_data.current.macd > 0 %}text-success{% else %}text-danger{% endif %}">
+                                    {{ macd_data.current.macd|floatformat:2 }}
+                                </h3>
+                                <small class="text-muted">12-period EMA - 26-period EMA</small>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="card h-100">
+                            <div class="card-body text-center">
+                                <h6>Signal Line</h6>
+                                <h3>{{ macd_data.current.signal|floatformat:2 }}</h3>
+                                <small class="text-muted">9-period EMA of MACD</small>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="card h-100">
+                            <div class="card-body text-center">
+                                <h6>Histogram</h6>
+                                <h3 class="{% if macd_data.current.histogram > 0 %}text-success{% else %}text-danger{% endif %}">
+                                    {{ macd_data.current.histogram|floatformat:2 }}
+                                </h3>
+                                <small class="text-muted">MACD - Signal Line</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+$(document).ready(function() {
+    {% if not error %}
+    const macdData = JSON.parse('{{ macd_data_json|escapejs }}');
+    
+    // MACD Chart
+    const macdCtx = document.getElementById('macdChart').getContext('2d');
+    new Chart(macdCtx, {
+        type: 'line',
+        data: {
+            labels: macdData.dates,
+            datasets: [
+                {
+                    label: 'Price',
+                    data: macdData.prices,
+                    yAxisID: 'price',
+                    borderColor: '#6c8ebf',
+                    backgroundColor: 'rgba(108, 142, 191, 0.1)',
+                    borderWidth: 2,
+                    pointRadius: 0
+                },
+                {
+                    label: 'MACD (12,26)',
+                    data: macdData.macd,
+                    yAxisID: 'macd',
+                    borderColor: '#4CAF50',
+                    borderWidth: 1.5,
+                    pointRadius: 0
+                },
+                {
+                    label: 'Signal (9)',
+                    data: macdData.signal,
+                    yAxisID: 'macd',
+                    borderColor: '#FF5722',
+                    borderWidth: 1.5,
+                    pointRadius: 0
+                },
+                {
+                    label: 'Histogram',
+                    data: macdData.histogram,
+                    yAxisID: 'macd',
+                    type: 'bar',
+                    backgroundColor: macdData.histogram.map(h => 
+                        h >= 0 ? 'rgba(76, 175, 80, 0.7)' : 'rgba(244, 67, 54, 0.7)'
+                    ),
+                    borderWidth: 0
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: {
+                mode: 'index',
+                intersect: false
+            },
+            plugins: {
+                tooltip: {
+                    callbacks: {
+                        label: function(context) {
+                            let label = context.dataset.label || '';
+                            if (label) label += ': ';
+                            if (context.parsed.y !== null) {
+                                label += context.dataset.yAxisID === 'price' 
+                                    ? '$' + context.parsed.y.toFixed(2)
+                                    : context.parsed.y.toFixed(2);
+                            }
+                            return label;
+                        }
+                    }
+                }
+            },
+            scales: {
+                price: {
+                    type: 'linear',
+                    display: true,
+                    position: 'left',
+                    title: { display: true, text: 'Price ($)' },
+                    grid: { drawOnChartArea: false }
+                },
+                macd: {
+                    type: 'linear',
+                    display: true,
+                    position: 'right',
+                    title: { display: true, text: 'MACD' },
+                    grid: { drawOnChartArea: false }
+                },
+                x: {
+                    grid: { display: false }
+                }
+            }
+        }
+    });
+    {% endif %}
+});
+</script>
+{% endblock %}

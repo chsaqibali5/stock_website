@@ -1,0 +1,310 @@
+{% extends "base_header.html" %}
+{% load static %}
+
+{% block extra_head %}
+
+<style>
+    .action-card {
+        transition: transform 0.2s;
+        border: 1px solid rgba(0,0,0,.125);
+        text-decoration: none !important;
+        color: inherit;
+    }
+
+    .action-card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 4px 8px rgba(0,0,0,.1);
+    }
+
+    .market-index-card {
+        transition: all 0.3s;
+    }
+
+    .market-index-card:hover {
+        box-shadow: 0 4px 8px rgba(0,0,0,.1);
+    }
+    
+    /* New styles for white welcome card */
+    .welcome-card {
+        background-color: white;
+        border: 1px solid #dee2e6;
+        box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
+    }
+    
+    .welcome-card .card-title {
+        color: #2c3e50;
+    }
+    
+    .welcome-card .lead {
+        color: #7b8a8b;
+    }
+</style>
+
+{% endblock %}
+
+{% block content %}
+{% include "header.html" %}
+
+<div class="container-fluid mt-4">
+    <!-- Welcome Section -->
+    <div class="container-fluid mt-4">
+    <!-- Welcome Section -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card welcome-card">  <!-- Removed bg-primary text-white, added welcome-card class -->
+                <div class="card-body">
+                    <h1 class="mb-3 card-title">Welcome to StockInsights, {% if user.first_name %}{{ user.first_name }}{% else %}{{ user.username }}{% endif %}!</h1>
+                    <p class="lead">Your comprehensive platform for stock market analysis and insights</p>
+                    <a href="{% url 'stock_data' %}" class="btn btn-outline-primary">Explore Stocks</a>  <!-- Changed btn-light to btn-primary -->
+                    <a href="{% url 'recommend' %}" class="btn btn-outline-primary">Get Recommendations</a>  <!-- Changed btn-outline-light to btn-outline-primary -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Market Overview -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0">Market Overview</h5>
+                    <small class="text-muted">Updates every 60 seconds</small>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        {% for key, index in indices.items %}
+                        <div class="col-md-3 col-6 mb-3">
+                            <div class="card h-100 market-index-card" data-index="{{ key }}">
+                                <div class="card-body">
+                                    <h6 class="card-title">{{ index.name }}</h6>
+                                    <h4 class="card-text index-price">${{ index.price|floatformat:2 }}</h4>
+                                    <span class="badge index-change {% if index.change_pct >= 0 %}bg-success{% else %}bg-danger{% endif %}">
+                                        {{ index.change_pct|floatformat:2 }}% ({{ index.change|floatformat:2 }})
+                                    </span>
+                                </div>
+                                <!-- Debug output -->
+                                <div style="display: none;">
+                                    URL resolution test: {% url 'update_market_data' %}
+                                </div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Content -->
+    <div class="row">
+        <!-- Left Column -->
+        <div class="col-lg-8">
+            <!-- Quick Actions -->
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h5 class="mb-0">Quick Actions</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-3 col-6 mb-3">
+                            <a href="{% url 'stock_data' %}" class="card action-card h-100 text-center">
+                                <div class="card-body">
+                                    <i class="fas fa-chart-line fa-3x mb-3 text-primary"></i>
+                                    <h6>Stock Data</h6>
+                                </div>
+                            </a>
+                        </div>
+                        <div class="col-md-3 col-6 mb-3">
+                            <a href="{% url 'recommend' %}" class="card action-card h-100 text-center">
+                                <div class="card-body">
+                                    <i class="fas fa-lightbulb fa-3x mb-3 text-warning"></i>
+                                    <h6>Recommendations</h6>
+                                </div>
+                            </a>
+                        </div>
+                        <div class="col-md-3 col-6 mb-3">
+                            <a href="{% url 'trend_analysis' %}" class="card action-card h-100 text-center">
+                                <div class="card-body">
+                                    <i class="fas fa-project-diagram fa-3x mb-3 text-info"></i>
+                                    <h6>Trend Analysis</h6>
+                                </div>
+                            </a>
+                        </div>
+                        <div class="col-md-3 col-6 mb-3">
+                            <a href="{% url 'history' %}" class="card action-card h-100 text-center">
+                                <div class="card-body">
+                                    <i class="fas fa-history fa-3x mb-3 text-secondary"></i>
+                                    <h6>History</h6>
+                                </div>
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Trending Stocks -->
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h5 class="mb-0">Today's Trending Stocks</h5>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>Symbol</th>
+                                    <th>Name</th>
+                                    <th>Price</th>
+                                    <th>Change</th>
+                                    <th>Action</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for stock in trending_stocks %}
+                                <tr>
+                                    <td>{{ stock.symbol }}</td>
+                                    <td>{{ stock.name }}</td>
+                                    <td>${{ stock.price|floatformat:2 }}</td>
+                                    <td class="{% if stock.change_pct >= 0 %}text-success{% else %}text-danger{% endif %}">
+                                        {{ stock.change_pct|floatformat:2 }}%
+                                    </td>
+                                    <td>
+                                        <a href="{% url 'stock_data' %}?symbol={{ stock.symbol }}" class="btn btn-sm btn-outline-primary">Analyze</a>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Column -->
+        <div class="col-lg-4">
+            <!-- Watchlist (for logged-in users) -->
+            {% if watchlist %}
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h5 class="mb-0">Your Watchlist</h5>
+                </div>
+                <div class="card-body">
+                    <ul class="list-group">
+                        {% for stock in watchlist %}
+                        <li class="list-group-item d-flex justify-content-between align-items-center">
+                            <div>
+                                <strong>{{ stock.symbol }}</strong><br>
+                                <small>{{ stock.name }}</small>
+                            </div>
+                            <a href="{% url 'stock_data' %}?symbol={{ stock.symbol }}" class="btn btn-sm btn-outline-primary">View</a>
+                        </li>
+                        {% endfor %}
+                    </ul>
+                    <div class="mt-3">
+                        <a href="{% url 'watchlist' %}" class="btn btn-sm btn-primary">Manage Watchlist</a>
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+
+            <!-- Market News -->
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h5 class="mb-0">Market News</h5>
+                </div>
+                <div class="card-body">
+                    {% for news in market_news %}
+                    <div class="mb-3">
+                        <h6><a href="{{ news.url }}" target="_blank">{{ news.title }}</a></h6>
+                        <p class="small">{{ news.description|truncatewords:15 }}</p>
+                        <div class="d-flex justify-content-between small text-muted">
+                            <span>{{ news.source }}</span>
+                            <span>{{ news.time }}</span>
+                        </div>
+                        <hr>
+                    </div>
+                    {% endfor %}
+                    <a href="#" class="btn btn-sm btn-outline-primary">More News</a>
+                </div>
+            </div>
+
+            <!-- Quick Analysis -->
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0">Quick Stock Analysis</h5>
+                </div>
+                <div class="card-body">
+                    <form method="get" action="{% url 'stock_data' %}">
+                        <div class="form-group">
+                            <label for="quickSymbol">Enter Stock Symbol</label>
+                            <input type="text" class="form-control mb-2" id="quickSymbol" name="symbol" placeholder="e.g. AAPL" required>
+                        </div>
+                        <button type="submit" class="btn btn-primary">Analyze</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+$(document).ready(function() {
+    // Initialize tooltips
+    $('[data-toggle="tooltip"]').tooltip();
+    
+    // Update market data function
+    function updateMarketData() {
+        $.ajax({
+            url: "{% url 'update_market_data' %}",
+            type: 'GET',
+            headers: {
+                'X-Requested-With': 'XMLHttpRequest'
+            },
+            success: function(data) {
+                if (data.indices) {
+                    // Update each index card
+                    $.each(data.indices, function(key, index) {
+                        const card = $(`.market-index-card[data-index="${key}"]`);
+                        card.find('.index-price').text('$' + index.price.toFixed(2));
+                        
+                        const changeBadge = card.find('.index-change');
+                        changeBadge.text(
+                            index.change_pct.toFixed(2) + '% (' + 
+                            index.change.toFixed(2) + ')'
+                        );
+                        
+                        // Update badge color based on change
+                        changeBadge.removeClass('bg-success bg-danger');
+                        if (index.change_pct >= 0) {
+                            changeBadge.addClass('bg-success');
+                        } else {
+                            changeBadge.addClass('bg-danger');
+                        }
+                    });
+                }
+            },
+            error: function(xhr, status, error) {
+                console.error("Error updating market data:", error);
+            }
+        });
+    }
+    
+    // Update every 60 seconds if user is still on page
+    let updateInterval;
+    const visibilityChange = () => {
+        if (document.hidden) {
+            clearInterval(updateInterval);
+        } else {
+            updateMarketData(); // Update immediately
+            updateInterval = setInterval(updateMarketData, 60000);
+        }
+    };
+    
+    document.addEventListener('visibilitychange', visibilityChange);
+    visibilityChange(); // Initialize
+});
+</script>
+{% endblock %}

@@ -1,0 +1,56 @@
+
+{% block content %}
+<div class="container mt-4">
+    <div class="card border-danger">
+        <div class="card-header bg-danger text-white">
+            <h2 class="mb-0">
+                <i class="fas fa-exclamation-triangle"></i> Error Generating Recommendation
+            </h2>
+        </div>
+        <div class="card-body">
+            <div class="alert alert-danger" role="alert">
+                <h4 class="alert-heading">Oops! Something went wrong</h4>
+                <p>We encountered an error while trying to generate your stock recommendation:</p>
+                <hr>
+                <p class="mb-0"><strong>Error Details:</strong> {{ error }}</p>
+            </div>
+
+            <div class="mt-4">
+                <h5>Possible Solutions:</h5>
+                <ul>
+                    <li>Check if you entered a valid stock ticker symbol</li>
+                    <li>Try again later - the service might be temporarily unavailable</li>
+                    <li>Ensure you're connected to the internet</li>
+                    <li>The stock you requested might not have sufficient historical data</li>
+                </ul>
+            </div>
+
+            <div class="mt-4">
+                <a href="{% url 'recommend' %}" class="btn btn-primary">
+                    <i class="fas fa-arrow-left"></i> Try Again
+                </a>
+                <a href="{% url 'home' %}" class="btn btn-secondary ml-2">
+                    <i class="fas fa-home"></i> Return Home
+                </a>
+            </div>
+        </div>
+        <div class="card-footer text-muted">
+            <small>If this problem persists, please contact support</small>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block styles %}
+<style>
+    .card {
+        box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+    }
+    .card-header {
+        font-weight: 600;
+    }
+    .alert {
+        border-left: 4px solid #dc3545;
+    }
+</style>
+{% endblock %}

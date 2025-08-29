@@ -1,0 +1,677 @@
+{% extends "base_header.html" %}
+{% load custom_filters %}
+{% load humanize %}
+
+
+{% block content %}
+{% include "header.html" %}
+
+<div class="content content-fixed content-auth">
+    <div class="container">
+        <!-- Page Header -->
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h1 class="tx-color-01 mg-b-0">User Management</h1>
+            <div>
+                <button class="btn btn-brand-02" data-toggle="modal" data-target="#addUserModal">
+                    <i class="fas fa-plus mr-2"></i>Add New User
+                </button>
+            </div>
+        </div>
+
+        <!-- User Search and Filters -->
+        <div class="card mb-4">
+            <div class="card-body">
+                <form id="userSearchForm">
+                    <div class="row">
+                        <div class="col-md-4">
+                            <div class="form-group">
+                                <label>Search Users</label>
+                                <div class="input-group">
+                                    <input type="text" class="form-control" placeholder="Search by name, email..." name="search">
+                                    <div class="input-group-append">
+                                        <button class="btn btn-brand-02" type="submit">
+                                            <i class="fas fa-search"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="form-group">
+                                <label>Status</label>
+                                <select class="form-control" name="status">
+                                    <option value="">All Statuses</option>
+                                    <option value="active">Active</option>
+                                    <option value="suspended">Suspended</option>
+                                    <option value="deactivated">Deactivated</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="form-group">
+                                <label>Verified</label>
+                                <select class="form-control" name="is_verified">
+                                    <option value="">All</option>
+                                    <option value="true">Verified</option>
+                                    <option value="false">Not Verified</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-2 d-flex align-items-end">
+                            <button type="button" class="btn btn-outline-secondary btn-block" id="resetFilters">
+                                <i class="fas fa-redo mr-2"></i>Reset
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Users Table -->
+        <div class="card">
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-hover" id="usersTable">
+                        <thead>
+                            <tr>
+                                <th>Username</th>
+                                <th>Email</th>
+                                <th>Status</th>
+                                <th>Verified</th>
+                                <th>Last Login</th>
+                                <th>Date Joined</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for user in users %}
+                            <tr>
+                                <td>{{ user.username }}</td>
+                                <td>{{ user.email }}</td>
+                                <td>
+                                    <span class="badge badge-{% if user.status == 'active' %}success{% elif user.status == 'suspended' %}warning{% else %}secondary{% endif %}">
+                                        {{ user.get_status_display }}
+                                    </span>
+                                </td>
+                                <td>
+                                    {% if user.is_verified %}
+                                        <i class="fas fa-check-circle text-success"></i>
+                                    {% else %}
+                                        <i class="fas fa-times-circle text-danger"></i>
+                                    {% endif %}
+                                </td>
+                                <td>{{ user.last_login|date:"Y-m-d H:i" }}</td>
+                                <td>{{ user.date_joined|date:"Y-m-d" }}</td>
+                                <td>
+                                    <div class="dropdown">
+                                        <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button" id="actionsDropdown{{ user.id }}" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                                            Actions
+                                        </button>
+                                        <div class="dropdown-menu" aria-labelledby="actionsDropdown{{ user.id }}">
+                                            <a class="dropdown-item edit-user" href="#" data-userid="{{ user.id }}">
+                                                <i class="fas fa-edit mr-2"></i>Edit
+                                            </a>
+                                            {% if user.status == 'active' %}
+                                            <a class="dropdown-item suspend-user" href="#" data-userid="{{ user.id }}">
+                                                <i class="fas fa-pause mr-2"></i>Suspend
+                                            </a>
+                                            {% else %}
+                                            <a class="dropdown-item activate-user" href="#" data-userid="{{ user.id }}">
+                                                <i class="fas fa-play mr-2"></i>Activate
+                                            </a>
+                                            {% endif %}
+                                            <div class="dropdown-divider"></div>
+                                            <a class="dropdown-item delete-user text-danger" href="#" data-userid="{{ user.id }}">
+                                                <i class="fas fa-trash mr-2"></i>Delete
+                                            </a>
+                                        </div>
+                                    </div>
+                                </td>
+                            </tr>
+                            {% empty %}
+                            <tr>
+                                <td colspan="7" class="text-center">No users found</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Pagination -->
+                {% if users.has_other_pages %}
+                <nav aria-label="Page navigation">
+                    <ul class="pagination justify-content-center mt-4">
+                        {% if users.has_previous %}
+                        <li class="page-item">
+                            <a class="page-link" href="?page=1" aria-label="First">
+                                <span aria-hidden="true">&laquo;&laquo;</span>
+                            </a>
+                        </li>
+                        <li class="page-item">
+                            <a class="page-link" href="?page={{ users.previous_page_number }}" aria-label="Previous">
+                                <span aria-hidden="true">&laquo;</span>
+                            </a>
+                        </li>
+                        {% endif %}
+
+                        {% for num in users.paginator.page_range %}
+                            {% if users.number == num %}
+                            <li class="page-item active"><a class="page-link" href="#">{{ num }}</a></li>
+                            {% elif num > users.number|add:'-3' and num < users.number|add:'3' %}
+                            <li class="page-item"><a class="page-link" href="?page={{ num }}">{{ num }}</a></li>
+                            {% endif %}
+                        {% endfor %}
+
+                        {% if users.has_next %}
+                        <li class="page-item">
+                            <a class="page-link" href="?page={{ users.next_page_number }}" aria-label="Next">
+                                <span aria-hidden="true">&raquo;</span>
+                            </a>
+                        </li>
+                        <li class="page-item">
+                            <a class="page-link" href="?page={{ users.paginator.num_pages }}" aria-label="Last">
+                                <span aria-hidden="true">&raquo;&raquo;</span>
+                            </a>
+                        </li>
+                        {% endif %}
+                    </ul>
+                </nav>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Add User Modal -->
+<div class="modal fade" id="addUserModal" tabindex="-1" role="dialog" aria-labelledby="addUserModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="addUserModalLabel">Add New User</h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+            <form id="addUserForm" method="post" action="{% url 'add_user' %}">
+                <div class="modal-body">
+                    {% csrf_token %}
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label>Username</label>
+                                <input type="text" class="form-control" name="username" required>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label>Email</label>
+                                <input type="email" class="form-control" name="email" required>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label>Password</label>
+                                <input type="password" class="form-control" name="password1" required>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label>Confirm Password</label>
+                                <input type="password" class="form-control" name="password2" required>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label>First Name</label>
+                                <input type="text" class="form-control" name="first_name">
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label>Last Name</label>
+                                <input type="text" class="form-control" name="last_name">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label>Status</label>
+                                <select class="form-control" name="status">
+                                    <option value="active">Active</option>
+                                    <option value="suspended">Suspended</option>
+                                    <option value="deactivated">Deactivated</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label>Verified</label>
+                                <select class="form-control" name="is_verified">
+                                    <option value="true">Verified</option>
+                                    <option value="false" selected>Not Verified</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-brand-02">Add User</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Edit User Modal -->
+<div class="modal fade" id="editUserModal" tabindex="-1" role="dialog" aria-labelledby="editUserModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="editUserModalLabel">Edit User</h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+            <form id="editUserForm" method="post" action="">
+                <div class="modal-body">
+                    {% csrf_token %}
+                    <input type="hidden" name="user_id" id="editUserId">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label>Username</label>
+                                <input type="text" class="form-control" name="username" id="editUsername" required>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label>Email</label>
+                                <input type="email" class="form-control" name="email" id="editEmail" required>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label>First Name</label>
+                                <input type="text" class="form-control" name="first_name" id="editFirstName">
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label>Last Name</label>
+                                <input type="text" class="form-control" name="last_name" id="editLastName">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label>Status</label>
+                                <select class="form-control" name="status" id="editStatus">
+                                    <option value="active">Active</option>
+                                    <option value="suspended">Suspended</option>
+                                    <option value="deactivated">Deactivated</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label>Verified</label>
+                                <select class="form-control" name="is_verified" id="editVerified">
+                                    <option value="true">Verified</option>
+                                    <option value="false">Not Verified</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>Reset Password</label>
+                        <div class="input-group">
+                            <input type="password" class="form-control" name="new_password" placeholder="Leave blank to keep current password">
+                            <div class="input-group-append">
+                                <button class="btn btn-outline-secondary generate-password" type="button">
+                                    <i class="fas fa-random"></i> Generate
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-brand-02">Save Changes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<!-- Load jQuery first -->
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+<!-- Then Popper.js -->
+<script src="https://cdn.jsdelivr.net/npm/popper.js@1.16.1/dist/umd/popper.min.js"></script>
+<!-- Then Bootstrap -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.0/dist/js/bootstrap.min.js"></script>
+<!-- Then SweetAlert2 -->
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+<script>
+// Verify jQuery is loaded
+if (typeof jQuery == 'undefined') {
+    console.error('jQuery is not loaded! Loading now...');
+    document.write('<script src="https://code.jquery.com/jquery-3.6.0.min.js"><\/script>');
+}
+
+$(document).ready(function() {
+    console.log("Document ready - jQuery is working"); // Debug confirmation
+    
+    // Initialize all dropdowns
+    $('.dropdown-toggle').dropdown();
+
+    // Alternative click handler for dropdowns
+    $(document).on('click', '.dropdown-toggle', function(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        $(this).dropdown('toggle');
+    });
+
+    // Close dropdown when clicking outside
+    $(document).on('click', function(e) {
+        if (!$(e.target).closest('.dropdown').length) {
+            $('.dropdown-menu').removeClass('show');
+        }
+    });
+
+    // Search and filter functionality
+    $('#userSearchForm').on('submit', function(e) {
+        e.preventDefault();
+        const formData = $(this).serialize();
+        window.location.href = '{% url "user_management" %}?' + formData;
+    });
+
+    $('#resetFilters').on('click', function() {
+        window.location.href = '{% url "user_management" %}';
+    });
+
+    // Add user form submission
+    $('#addUserForm').on('submit', function(e) {
+        e.preventDefault();
+        const form = $(this);
+        const submitBtn = form.find('button[type="submit"]');
+        submitBtn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Adding...');
+        console.log("Submitting:", form.serialize());  // Debug log
+        $.ajax({
+            url: form.attr('action'),
+            type: 'POST',
+            data: form.serialize(),
+            success: function(response) {
+                if (response.success) {
+                    $('#addUserModal').modal('hide');
+                    Swal.fire({
+                        icon: 'success',
+                        title: 'Success!',
+                        text: response.message,
+                        timer: 2000,
+                        showConfirmButton: false
+                    }).then(() => {
+                        location.reload();
+                    });
+                } else {
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Error',
+                        html: response.message + '<br><br>' + 
+                            (response.errors ? response.errors.join('<br>') : ''),
+                    });
+                }
+            },
+            error: function(xhr) {
+                let errorMsg = 'An error occurred';
+                try {
+                    const response = JSON.parse(xhr.responseText);
+                    errorMsg = response.message || errorMsg;
+                } catch (e) {}
+                
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Error',
+                    text: errorMsg
+                });
+            },
+            complete: function() {
+                submitBtn.prop('disabled', false).text('Add User');
+            }
+        });
+    });
+    // console.log('Form data:', $(this).serialize());
+    // Edit user modal
+    // Initialize edit modal with proper handlers
+    $(document).on('click', '.edit-user', function(e) {
+        e.preventDefault();
+        const userId = $(this).data('userid');
+        
+        $.ajax({
+            url: '{% url "get_user_details" %}',
+            type: 'GET',
+            data: { user_id: userId },
+            success: function(response) {
+                if (response.success) {
+                    // Populate form fields
+                    $('#editUserId').val(response.user.id);
+                    $('#editUsername').val(response.user.username);
+                    $('#editEmail').val(response.user.email);
+                    $('#editFirstName').val(response.user.first_name || '');
+                    $('#editLastName').val(response.user.last_name || '');
+                    $('#editStatus').val(response.user.status || 'active');
+                    $('#editVerified').val(response.user.is_verified ? 'true' : 'false');
+                    $('#editUserForm').attr('action', '{% url "update_user" 0 %}'.replace('0', userId));
+                    
+                    // Initialize modal with proper handlers
+                    $('#editUserModal').modal({
+                        backdrop: 'static',
+                        keyboard: false
+                    }).modal('show');
+                    
+                    // Add explicit close handlers
+                    $('#editUserModal .close, #editUserModal .btn-secondary').off('click').on('click', function() {
+                        $('#editUserModal').modal('hide');
+                    });
+                }
+            }
+        });
+    });
+
+    // Handle modal hidden event for cleanup
+    $('#editUserModal').on('hidden.bs.modal', function () {
+        $('body').removeClass('modal-open');
+        $('.modal-backdrop').remove();
+    });
+
+    // Update user form submission
+    $('#editUserForm').on('submit', function(e) {
+        e.preventDefault();
+        const form = $(this);
+        const submitBtn = form.find('button[type="submit"]');
+        submitBtn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Saving...');
+
+        $.ajax({
+            url: form.attr('action'),
+            type: 'POST',
+            headers: {
+                'X-CSRFToken': $('meta[name="csrf-token"]').attr('content')
+            },
+            data: form.serialize(),
+            success: function(response) {
+                if (response.success) {
+                    $('#editUserModal').modal('hide'); // Ensure modal is hidden
+                    $('body').removeClass('modal-open'); // Remove modal-open class
+                    $('.modal-backdrop').remove(); // Remove backdrop
+                    
+                    Swal.fire({
+                        icon: 'success',
+                        title: 'Success!',
+                        text: response.message,
+                        timer: 2000,
+                        showConfirmButton: false
+                    }).then(() => {
+                        location.reload();
+                    });
+                } else {
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Error',
+                        html: response.errors ? response.errors.join('<br>') : response.message,
+                    });
+                }
+            },
+            error: function(xhr) {
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Error',
+                    text: xhr.responseJSON?.message || 'An error occurred while updating the user.'
+                });
+            },
+            complete: function() {
+                submitBtn.prop('disabled', false).text('Save Changes');
+            }
+        });
+    });
+
+    // Generate random password
+    $('.generate-password').on('click', function() {
+        const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*()';
+        let password = '';
+        for (let i = 0; i < 12; i++) {
+            password += chars.charAt(Math.floor(Math.random() * chars.length));
+        }
+        $(this).closest('.input-group').find('input[type="password"]').val(password);
+    });
+
+    // Suspend/Activate user - updated to match working delete pattern
+    $(document).on('click', '.suspend-user, .activate-user', function(e) {
+        e.preventDefault();
+        const userId = $(this).data('userid');
+        const action = $(this).hasClass('suspend-user') ? 'suspend' : 'activate';
+        
+        Swal.fire({
+            title: 'Are you sure?',
+            text: action === 'suspend' 
+                ? 'This user will no longer be able to access the system.' 
+                : 'This user will regain access to the system.',
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#3085d6',
+            cancelButtonColor: '#d33',
+            confirmButtonText: action === 'suspend' ? 'Yes, suspend' : 'Yes, activate'
+        }).then((result) => {
+            if (result.isConfirmed) {
+                $.ajax({
+                    url: '{% url "toggle_user_status" 0 %}'.replace('0', userId),
+                    type: 'POST',
+                    headers: {
+                        'X-CSRFToken': $('meta[name="csrf-token"]').attr('content')
+                    },
+                    data: {
+                        action: action
+                    },
+                    success: function(response) {
+                        if (response.success) {
+                            Swal.fire({
+                                icon: 'success',
+                                title: 'Success!',
+                                text: response.message,
+                                timer: 2000,
+                                showConfirmButton: false
+                            }).then(() => {
+                                location.reload();
+                            });
+                        } else {
+                            Swal.fire({
+                                icon: 'error',
+                                title: 'Error',
+                                text: response.message
+                            });
+                        }
+                    },
+                    error: function(xhr) {
+                        let errorMsg = 'Failed to update user status';
+                        try {
+                            const response = JSON.parse(xhr.responseText);
+                            errorMsg = response.message || errorMsg;
+                        } catch (e) {}
+                        
+                        Swal.fire({
+                            icon: 'error',
+                            title: 'Error',
+                            text: errorMsg
+                        });
+                    }
+                });
+            }
+        });
+        console.log('Suspend URL:', '{% url "toggle_user_status" 0 %}'.replace('0', userId));
+        console.log('CSRF Token:', $('meta[name="csrf-token"]').attr('content'));
+    });
+
+    // Delete user
+    $(document).on('click', '.delete-user', function(e) {
+        e.preventDefault();
+        const userId = $(this).data('userid');
+        
+        Swal.fire({
+            title: 'Are you sure?',
+            text: "You won't be able to revert this!",
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#d33',
+            cancelButtonColor: '#3085d6',
+            confirmButtonText: 'Yes, delete it!'
+        }).then((result) => {
+            if (result.isConfirmed) {
+                $.ajax({
+                    url: '{% url "delete_user" 0 %}'.replace('0', userId),
+                    type: 'POST',
+                    data: {
+                        csrfmiddlewaretoken: '{{ csrf_token }}'
+                    },
+                    success: function(response) {
+                        if (response.success) {
+                            Swal.fire({
+                                icon: 'success',
+                                title: 'Deleted!',
+                                text: response.message,
+                                timer: 2000,
+                                showConfirmButton: false
+                            }).then(() => {
+                                location.reload();
+                            });
+                        } else {
+                            Swal.fire({
+                                icon: 'error',
+                                title: 'Error',
+                                text: response.message
+                            });
+                        }
+                    },
+                    error: function(xhr) {
+                        Swal.fire({
+                            icon: 'error',
+                            title: 'Error',
+                            text: xhr.responseJSON?.message || 'Failed to delete user'
+                        });
+                    }
+                });
+            }
+        });
+    });
+});
+</script>
+{% endblock %}

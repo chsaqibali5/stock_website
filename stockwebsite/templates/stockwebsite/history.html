@@ -1,0 +1,726 @@
+{% extends "base_header.html" %}
+{% load custom_filters %}
+
+{% block extra_head %}
+<style>
+    .chart-container {
+    position: relative;
+    height: 400px;
+    width: 100%;
+    min-height: 400px; /* Add this line */
+    }
+</style>
+
+{% endblock %}
+
+{% block content %}
+{% include "header.html" %}
+
+<style>
+    /* Soft color scheme */
+    .card-header {
+        background-color: white;
+        color: white;
+        border-radius: 0.5rem 0.5rem 0 0 !important;
+    }
+    
+    .card {
+        border-radius: 0.5rem;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+        border: none;
+        margin-bottom: 1.5rem;
+    }
+    
+    .chart-container {
+        position: relative;
+        height: 400px;
+        width: 100%;
+    }
+    
+    .table th {
+        background-color: #f1f5f9;
+        color: #4a5568;
+    }
+    
+    .badge {
+        font-weight: 500;
+        padding: 0.35em 0.65em;
+    }
+    
+    .nav-tabs .nav-link.active {
+        border-bottom: 3px solid #6c8ebf;
+        font-weight: 500;
+    }
+
+    .chart-container {
+    position: relative;
+    margin-top: 1rem;
+    }
+
+    #returnsChart {
+        margin-left: -20px; /* Adjust as needed for perfect alignment */
+    }
+</style>
+
+<div class="container-fluid mt-4">
+    <!-- Stock Selection and Time Range -->
+    <div class="card mb-4">
+        <div class="card-header">
+            <h5 class="mb-0">Stock Selection</h5>
+        </div>
+        <div class="card-body">
+            <form method="get" class="form-inline">
+                <div class="form-group mr-3 mb-2">
+                    <label for="symbol" class="mr-2">Stock Symbol:</label>
+                    <select class="form-control" id="symbol" name="symbol">
+                        {% for stock in all_stocks %}
+                            <option value="{{ stock }}" {% if stock == selected_symbol %}selected{% endif %}>{{ stock }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="form-group mr-3 mb-2">
+                    <label for="range" class="mr-2">Time Range:</label>
+                    <select class="form-control" id="range" name="range">
+                        <option value="1mo" {% if selected_range == '1mo' %}selected{% endif %}>1 Month</option>
+                        <option value="6mo" {% if selected_range == '6mo' %}selected{% endif %}>6 Months</option>
+                        <option value="1y" {% if selected_range == '1y' %}selected{% endif %}>1 Year</option>
+                        <option value="5y" {% if selected_range == '5y' %}selected{% endif %}>5 Years</option>
+                        <option value="max" {% if selected_range == 'max' %}selected{% endif %}>Max</option>
+                    </select>
+                </div>
+                <button type="submit" class="btn btn-primary mb-2">Analyze</button>
+            </form>
+        </div>
+    </div>
+
+    {% if error %}
+        <div class="alert alert-danger">{{ error }}</div>
+    {% else %}
+        <!-- Stock Overview -->
+        <div class="row mb-4">
+            <div class="col-md-4">
+                <div class="card h-100">
+                    <div class="card-header">
+                        <h5 class="mb-0">{{ history_data.name }} ({{ history_data.symbol }})</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between">
+                            <div>
+                                <h2 class="mb-0">${{ history_data.current_price|floatformat:2 }}</h2>
+                                {% with change=history_data.current_price|subtract:history_data.previous_close %}
+                                {% with pct_change=change|divide:history_data.previous_close|multiply:100 %}
+                                <span class="{% if pct_change >= 0 %}text-success{% else %}text-danger{% endif %}">
+                                    {{ pct_change|floatformat:2 }}%
+                                    ({{ change|floatformat:2 }})
+                                </span>
+                                {% endwith %}
+                                {% endwith %}
+                            </div>
+                            <div class="text-right">
+                                <div>Sector: {{ history_data.sector }}</div>
+                                <div>Industry: {{ history_data.industry }}</div>
+                            </div>
+                        </div>
+                        <hr>
+                        <div class="row">
+                            <div class="col-6">
+                                <div class="small">Market Cap</div>
+                                <div class="font-weight-bold">${{ history_data.market_cap|intword }}</div>
+                            </div>
+                            <div class="col-6">
+                                <div class="small">P/E Ratio</div>
+                                <div class="font-weight-bold">{{ history_data.pe_ratio|floatformat:2 }}</div>
+                            </div>
+                            <div class="col-6 mt-2">
+                                <div class="small">52W High</div>
+                                <div class="font-weight-bold">${{ history_data.52_week_high|floatformat:2 }}</div>
+                            </div>
+                            <div class="col-6 mt-2">
+                                <div class="small">52W Low</div>
+                                <div class="font-weight-bold">${{ history_data.52_week_low|floatformat:2 }}</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Performance Metrics -->
+            <div class="col-md-8">
+                <div class="card h-100">
+                    <div class="card-header">
+                        <h5 class="mb-0">Performance Metrics</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="row">
+                            <div class="col-md-3 text-center">
+                                <div class="mb-2">
+                                    <div class="small">YTD Return</div>
+                                    <h3 class="{% if history_data.ytd_return >= 0 %}text-success{% else %}text-danger{% endif %}">
+                                        {{ history_data.ytd_return|floatformat:2 }}%
+                                    </h3>
+                                </div>
+                            </div>
+                            <div class="col-md-3 text-center">
+                                <div class="mb-2">
+                                    <div class="small">1 Year Return</div>
+                                    <h3 class="{% if history_data.1y_return >= 0 %}text-success{% else %}text-danger{% endif %}">
+                                        {{ history_data.1y_return|floatformat:2 }}%
+                                    </h3>
+                                </div>
+                            </div>
+                            <div class="col-md-3 text-center">
+                                <div class="mb-2">
+                                    <div class="small">3 Year CAGR</div>
+                                    <h3 class="{% if history_data.3y_cagr >= 0 %}text-success{% else %}text-danger{% endif %}">
+                                        {{ history_data.3y_cagr|floatformat:2 }}%
+                                    </h3>
+                                </div>
+                            </div>
+                            <div class="col-md-3 text-center">
+                                <div class="mb-2">
+                                    <div class="small">5 Year CAGR</div>
+                                    <h3 class="{% if history_data.5y_cagr >= 0 %}text-success{% else %}text-danger{% endif %}">
+                                        {{ history_data.5y_cagr|floatformat:2 }}%
+                                    </h3>
+                                </div>
+                            </div>
+                        </div>
+                        <hr>
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="chart-container">
+                                    <canvas id="returnsChart"></canvas>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="chart-container">
+                                    <canvas id="volatilityChart"></canvas>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Price Chart -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="mb-0">Historical Price Data</h5>
+            </div>
+            <div class="card-body">
+                <!-- Tabs Navigation -->
+                <ul class="nav nav-tabs" id="priceChartTabs" role="tablist">
+                    <li class="nav-item">
+                        <a class="nav-link active" id="price-tab" data-bs-toggle="tab" href="#price" role="tab" aria-controls="price" aria-selected="true">Price</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" id="log-tab" data-bs-toggle="tab" href="#log" role="tab" aria-controls="log" aria-selected="false">Log Scale</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" id="adjusted-tab" data-bs-toggle="tab" href="#adjusted" role="tab" aria-controls="adjusted" aria-selected="false">Adjusted</a>
+                    </li>
+                </ul>
+
+                <!-- Tab Content -->
+                <div class="tab-content mt-3" id="priceChartTabsContent">
+                    <div class="tab-pane fade show active" id="price" role="tabpanel" aria-labelledby="price-tab">
+                        <div class="chart-container">
+                            <canvas id="priceChart"></canvas>
+                        </div>
+                    </div>
+                    <div class="tab-pane fade" id="log" role="tabpanel" aria-labelledby="log-tab">
+                        <div class="chart-container">
+                            <canvas id="logPriceChart"></canvas>
+                        </div>
+                    </div>
+                    <div class="tab-pane fade" id="adjusted" role="tabpanel" aria-labelledby="adjusted-tab">
+                        <div class="chart-container">
+                            <canvas id="adjustedPriceChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Dividends and Splits -->
+        <div class="row mb-4">
+            <div class="col-md-6">
+                <div class="card h-100">
+                    <div class="card-header">
+                        <h5 class="mb-0">Dividend History</h5>
+                    </div>
+                    <div class="card-body">
+                        {% if history_data.dividends %}
+                            <div class="chart-container">
+                                <canvas id="dividendChart"></canvas>
+                            </div>
+                            <div class="mt-3">
+                                <h6>Dividend Summary</h6>
+                                <table class="table table-sm">
+                                    <tr>
+                                        <td>Annual Dividend</td>
+                                        <td>${{ history_data.dividend_summary.annual|floatformat:2 }}</td>
+                                    </tr>
+                                    <tr>
+                                        <td>Yield</td>
+                                        <td>{{ history_data.dividend_summary.yield|floatformat:2 }}%</td>
+                                    </tr>
+                                    <tr>
+                                        <td>Payout Ratio</td>
+                                        <td>{{ history_data.dividend_summary.payout_ratio|floatformat:2 }}%</td>
+                                    </tr>
+                                    <tr>
+                                        <td>Growth (5Y)</td>
+                                        <td>{{ history_data.dividend_summary.growth_5y|floatformat:2 }}%</td>
+                                    </tr>
+                                </table>
+                            </div>
+                        {% else %}
+                            <div class="alert alert-info">No dividend history available</div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="card h-100">
+                    <div class="card-header">
+                        <h5 class="mb-0">Stock Splits</h5>
+                    </div>
+                    <div class="card-body">
+                        {% if history_data.splits %}
+                            <table class="table table-sm">
+                                <thead>
+                                    <tr>
+                                        <th>Date</th>
+                                        <th>Split Ratio</th>
+                                        <th>Price Before</th>
+                                        <th>Price After</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for split in history_data.splits %}
+                                    <tr>
+                                        <td>{{ split.date }}</td>
+                                        <td>{{ split.ratio }}</td>
+                                        <td>${{ split.price_before|floatformat:2 }}</td>
+                                        <td>${{ split.price_after|floatformat:2 }}</td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        {% else %}
+                            <div class="alert alert-info">No stock splits in selected period</div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Historical Data Table -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="mb-0">Historical Data</h5>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-striped" id="historyTable">
+                        <thead>
+                            <tr>
+                                <th>Date</th>
+                                <th>Open</th>
+                                <th>High</th>
+                                <th>Low</th>
+                                <th>Close</th>
+                                <th>Adj Close</th>
+                                <th>Volume</th>
+                                <th>Change</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for day in history_data.history %}
+                            <tr>
+                                <td>{{ day.date }}</td>
+                                <td>${{ day.open|floatformat:2 }}</td>
+                                <td>${{ day.high|floatformat:2 }}</td>
+                                <td>${{ day.low|floatformat:2 }}</td>
+                                <td>${{ day.close|floatformat:2 }}</td>
+                                <td>${{ day.adj_close|floatformat:2 }}</td>
+                                <td>{{ day.volume|intcomma }}</td>
+                                <td class="{% if day.change >= 0 %}text-success{% else %}text-danger{% endif %}">
+                                    {{ day.change|floatformat:2 }}%
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.datatables.net/1.11.3/js/jquery.dataTables.min.js"></script>
+<script>
+$(document).ready(function() {
+    // Initialize DataTable
+    $('#historyTable').DataTable({
+        order: [[0, 'desc']],
+        pageLength: 10
+    });
+
+    // Chart data from Django template
+    const chartData = {{ history_data.chart_json|safe }};
+    console.log("Chart data:", chartData);
+
+    // Common chart options
+    const chartOptions = {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+            legend: {
+                position: 'top',
+            },
+            tooltip: {
+                mode: 'index',
+                intersect: false,
+                callbacks: {
+                    label: function(context) {
+                        return context.dataset.label + ': $' + context.parsed.y.toFixed(2);
+                    }
+                }
+            }
+        },
+        scales: {
+            x: {
+                grid: {
+                    display: false
+                }
+            },
+            y: {
+                beginAtZero: false,
+                ticks: {
+                    callback: function(value) {
+                        return '$' + value.toFixed(2);
+                    }
+                }
+            }
+        },
+        interaction: {
+            mode: 'nearest',
+            axis: 'x',
+            intersect: false
+        }
+    };
+
+    // Main Price Chart
+    if (chartData.dates && chartData.prices) {
+        new Chart(
+            document.getElementById('priceChart').getContext('2d'),
+            {
+                type: 'line',
+                data: {
+                    labels: chartData.dates,
+                    datasets: [{
+                        label: 'Price',
+                        data: chartData.prices,
+                        borderColor: '#6c8ebf',
+                        backgroundColor: 'rgba(108, 142, 191, 0.1)',
+                        borderWidth: 2,
+                        fill: true
+                    }]
+                },
+                options: chartOptions
+            }
+        );
+    }
+
+    // // Log Scale Price Chart
+    // const logOptions = {
+    //     ...chartOptions, // Copy common options
+    //     scales: {
+    //         ...chartOptions.scales, // Copy existing scales
+    //         y: {
+    //             type: 'logarithmic', // Force logarithmic scale
+    //             ...chartOptions.scales.y // Keep other y-axis settings
+    //         }
+    //     }
+    // };
+    
+    // if (chartData.dates && chartData.prices) {
+    //     new Chart(
+    //         document.getElementById('logPriceChart').getContext('2d'),
+    //         {
+    //             type: 'line',
+    //             data: {
+    //                 labels: chartData.dates,
+    //                 datasets: [{
+    //                     label: 'Price (Log Scale)',
+    //                     data: chartData.prices,
+    //                     borderColor: '#6c8ebf',
+    //                     backgroundColor: 'rgba(108, 142, 191, 0.1)',
+    //                     borderWidth: 2,
+    //                     fill: true
+    //                 }]
+    //             },
+    //             options: logOptions // Apply logarithmic scale
+    //         }
+    //     );
+    // }
+
+    // Percentage Change Chart (More visible differences)
+    const basePrice = chartData.prices[0];
+    const percentChanges = chartData.prices.map(price => 
+        ((price - basePrice) / basePrice * 100).toFixed(2)
+    );
+
+    new Chart(
+        document.getElementById('logPriceChart').getContext('2d'),
+        {
+            type: 'line',
+            data: {
+                labels: chartData.dates,
+                datasets: [{
+                    label: 'Percentage Change',
+                    data: percentChanges,
+                    borderColor: '#4CAF50',
+                    backgroundColor: 'rgba(76, 175, 80, 0.1)',
+                    borderWidth: 2,
+                    fill: true
+                }]
+            },
+            options: {
+                ...chartOptions,
+                plugins: {
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                return `${context.dataset.label}: ${context.parsed.y}%`;
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    y: {
+                        ticks: {
+                            callback: function(value) {
+                                return value + '%';
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    );
+
+    // Adjusted Price Chart
+    if (chartData.dates && chartData.adj_prices) {
+        new Chart(
+            document.getElementById('adjustedPriceChart').getContext('2d'),
+            {
+                type: 'line',
+                data: {
+                    labels: chartData.dates,
+                    datasets: [{
+                        label: 'Adjusted Price',
+                        data: chartData.adj_prices,
+                        borderColor: '#7ac5cd',
+                        backgroundColor: 'rgba(122, 197, 205, 0.1)',
+                        borderWidth: 2,
+                        fill: true
+                    }]
+                },
+                options: chartOptions
+            }
+        );
+    }
+
+    // Performance Metrics Chart
+    new Chart(
+    document.getElementById('returnsChart').getContext('2d'),
+    {
+        type: 'bar',
+        data: {
+            labels: ['YTD', '1Y', '3Y', '5Y'],
+            datasets: [{
+                label: 'Returns',
+                data: [
+                    {{ history_data.ytd_return|default:0 }},
+                    {{ history_data.1y_return|default:0 }},
+                    {{ history_data.3y_cagr|default:0 }},
+                    {{ history_data.5y_cagr|default:0 }}
+                ],
+                backgroundColor: [
+                    '#4caf50', // Green for positive
+                    '#4caf50',
+                    '#4caf50',
+                    '#4caf50'
+                ],
+                borderWidth: 0
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: {
+                    display: false
+                },
+                tooltip: {
+                    callbacks: {
+                        label: function(context) {
+                            return context.parsed.y.toFixed(2) + '%';
+                        }
+                    }
+                },
+                // Add value labels on top of bars
+                datalabels: {
+                    anchor: 'end',
+                    align: 'top',
+                    formatter: function(value) {
+                        return value.toFixed(2) + '%';
+                    },
+                    color: '#4a5568',
+                    font: {
+                        weight: 'bold'
+                    }
+                }
+            },
+            scales: {
+                x: {
+                    grid: {
+                        display: false
+                    },
+                    ticks: {
+                        font: {
+                            weight: 'bold'
+                        }
+                    }
+                },
+                y: {
+                    min: 0,
+                    max: Math.max(
+                        {{ history_data.ytd_return|default:0 }},
+                        {{ history_data.1y_return|default:0 }},
+                        {{ history_data.3y_cagr|default:0 }},
+                        {{ history_data.5y_cagr|default:0 }}
+                    ) * 1.2, // Add 20% padding
+                    ticks: {
+                        callback: function(value) {
+                            return value + '%';
+                        },
+                        stepSize: 5 // Adjust based on your data range
+                    },
+                    grid: {
+                        drawBorder: false
+                    }
+                }
+            }
+        }
+    }
+);
+
+    // Volatility Chart
+    if (chartData.volatility) {
+        new Chart(
+            document.getElementById('volatilityChart').getContext('2d'),
+            {
+                type: 'line',
+                data: {
+                    labels: chartData.volatility.dates,
+                    datasets: [{
+                        label: '30-Day Volatility',
+                        data: chartData.volatility.values,
+                        borderColor: '#9a8c98',
+                        backgroundColor: 'rgba(154, 140, 152, 0.1)',
+                        borderWidth: 2,
+                        fill: true
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return context.parsed.y.toFixed(2) + '%';
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            ticks: {
+                                callback: function(value) {
+                                    return value + '%';
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        );
+    }
+
+
+    // Dividend Chart
+    {% if history_data.dividends %}
+    try {
+        const dividendYears = JSON.parse('{{ history_data.dividend_years|escapejs }}');
+        const dividendAmounts = JSON.parse('{{ history_data.dividend_amounts|escapejs }}');
+        
+        if (dividendYears && dividendAmounts) {
+            new Chart(
+                document.getElementById('dividendChart').getContext('2d'),
+                {
+                    type: 'bar',
+                    data: {
+                        labels: dividendYears,
+                        datasets: [{
+                            label: 'Annual Dividends',
+                            data: dividendAmounts,
+                            backgroundColor: '#4caf50'
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            tooltip: {
+                                callbacks: {
+                                    label: function(context) {
+                                        return '$' + context.parsed.y.toFixed(2);
+                                    }
+                                }
+                            }
+                        },
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                ticks: {
+                                    callback: function(value) {
+                                        return '$' + value.toFixed(2);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            );
+        }
+    } catch (e) {
+        console.error("Error parsing dividend data:", e);
+    }
+    {% endif %}
+});
+var tabElms = document.querySelectorAll('button[data-bs-toggle="tab"]');
+tabElms.forEach(function(tabEl) {
+    new bootstrap.Tab(tabEl);
+});
+</script>
+{% endblock %}

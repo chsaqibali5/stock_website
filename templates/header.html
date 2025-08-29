@@ -1,0 +1,132 @@
+<header class="navbar navbar-header navbar-header-fixed">
+    <a href="#" id="mainMenuOpen" class="burger-menu"><i data-feather="menu"></i></a>
+
+    <div class="navbar-brand" style="margin-right: -0.2rem;">
+        <a href="#" class="df-logo">📈 Stock<span>Insights</span></a>
+    </div>
+
+    <div id="navbarMenu" class="navbar-menu-wrapper">
+        <ul class="nav navbar-menu">
+            <li class="nav-item">
+                <a class="nav-link {% if request.path == '/' or request.path == '/home/' %}active{% endif %}" href="/">
+                    <span class="nav-icon">🏠</span><span class="nav-text">Home</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link {% if '/stock_data' in request.path %}active{% endif %}" href="/stock_data">
+                    <span class="nav-icon">📊</span><span class="nav-text">Stock Data</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link {% if '/trend_analysis' in request.path %}active{% endif %}" href="/trend_analysis">
+                    <span class="nav-icon">📈</span><span class="nav-text">Trend Analysis</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link {% if '/recommend' in request.path %}active{% endif %}" href="/recommend">
+                    <span class="nav-icon">👍</span><span class="nav-text">Recommend</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link {% if '/summary' in request.path %}active{% endif %}" href="/summary">
+                    <span class="nav-icon">📅</span><span class="nav-text">Summary</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link {% if '/history' in request.path %}active{% endif %}" href="/history">
+                    <span class="nav-icon">🕰️</span><span class="nav-text">History</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link {% if '/macd' in request.path %}active{% endif %}" href="/macd">
+                    <span class="nav-icon">📉</span><span class="nav-text">MACD</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link {% if '/user_management' in request.path %}active{% endif %}" href="/user_management">
+                    <span class="nav-icon">👥</span><span class="nav-text">User Management</span>
+                </a>
+            </li>
+        </ul>
+    </div>
+
+    <div class="navbar-right">
+        <!-- <span class="navbar-text me-2">
+            📧 aws@gmail.com
+        </span> -->
+        <form action="{% url 'logout' %}" method="post" class="d-inline">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-sm btn-outline-danger">
+                🚪 Logout
+            </button>
+        </form>
+    </div>
+</header>
+
+<style>
+    /* Main container */
+    .navbar-header {
+        display: flex;
+        align-items: center;
+        width: 100%;
+        padding: 0;
+    }
+
+    /* Logo section */
+    .navbar-brand {
+        min-width: 120px;
+        padding-right: 0.5rem;
+    }
+
+    /* Tabs container - now with flex-shrink */
+    .navbar-menu-wrapper {
+        flex-grow: 1;
+        flex-shrink: 1; /* Allows shrinking if needed */
+        min-width: 0; /* Allows container to shrink below content size */
+        overflow: hidden; /* Prevents scrollbar */
+    }
+
+    /* Tabs menu - no scrolling needed */
+    .nav.navbar-menu {
+        display: flex;
+        flex-wrap: nowrap;
+        padding: 0;
+        margin: 0;
+        width: 100%;
+        overflow: visible; /* Disable scrolling */
+    }
+
+    /* Home tab specific adjustment */
+    .nav.navbar-menu .nav-item:first-child {
+        padding-left: 0.3rem; /* Minimal left padding */
+    }
+
+    /* Regular tabs */
+    .nav.navbar-menu .nav-item {
+        flex: 0 0 auto; /* Don't grow or shrink */
+        padding: 0 0.4rem;
+    }
+
+    /* Tab links */
+    .nav.navbar-menu .nav-link {
+        color: #6c757d;
+        padding: 0.6rem 0.5rem;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        font-size: 0.85rem;
+        white-space: nowrap;
+    }
+
+    .nav.navbar-menu .nav-link.active {
+        color: #4e73df;
+        font-weight: 500;
+        border-bottom: 2px solid #4e73df;
+    }
+
+    /* Right section */
+    .navbar-right {
+        flex-shrink: 0; /* Prevent shrinking */
+        padding-left: 0.5rem;
+    }
+</style>

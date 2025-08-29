@@ -1,0 +1,165 @@
+{% extends "base_header.html" %}
+
+{% block title %}Dashboard | My App{% endblock %}
+
+{% block content %}
+<!-- Header / Navbar -->
+<header class="navbar navbar-expand-lg navbar-light justify-content-center bg-white shadow-sm px-4 py-3">
+    <a class="navbar-brand mx-auto d-flex align-items-center justify-content-center font-weight-bold text-dark"
+       href="#">
+        <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" fill="currentColor" class="bi bi-graph-up mr-2"
+             viewBox="0 0 16 16">
+            <path fill-rule="evenodd"
+                  d="M0 0h1v15h15v1H0V0zm14.293 4.707l-3.147 3.146-2.146-2.147a.5.5 0 0 0-.708 0L5 8.293 3.354 6.646a.5.5 0 1 0-.708.708l2 2a.5.5 0 0 0 .708 0L9 6.707l2.146 2.147a.5.5 0 0 0 .708 0l3.5-3.5a.5.5 0 0 0-.707-.707z"/>
+        </svg>
+        StockInsights
+    </a>
+
+    <button class="navbar-toggler" type="button" data-toggle="collapse" data-target="#navbarContent"
+            aria-controls="navbarContent" aria-expanded="false" aria-label="Toggle navigation">
+        <span class="navbar-toggler-icon"></span>
+    </button>
+
+    <div class="collapse navbar-collapse justify-content-end" id="navbarContent">
+        <ul class="navbar-nav">
+
+        </ul>
+    </div>
+</header>
+
+<div class="content content-fixed content-auth">
+    <div class="container">
+        <div class="media align-items-stretch justify-content-center ht-100p">
+            <div class="sign-wrapper mg-lg-r-50 mg-xl-r-60">
+                <div class="pd-t-20 wd-100p">
+                    <h4 class="tx-color-01 mg-b-5">Create New Account</h4>
+                    <p class="tx-color-03 tx-16 mg-b-40">It's free to signup and only takes a minute.</p>
+
+                    <form id="signup-form" method="post" action="{% url 'signup_user' %}">
+                        {% csrf_token %}
+
+                        {% if messages %}
+                        {% for message in messages %}
+                        <div class="alert alert-danger" role="alert">
+                            {{ message }}
+                        </div>
+                        {% endfor %}
+                        {% endif %}
+
+                        <div class="form-group">
+                            <label>Email address</label>
+                            <input type="email" name="email" class="form-control" placeholder="Enter your email address"
+                                   required>
+                        </div>
+
+                        <div class="form-group">
+                            <label>Password</label>
+                            <input type="password" name="password" class="form-control"
+                                   placeholder="Enter your password" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Retype Password</label>
+                            <input type="password" name="retypepassword" class="form-control"
+                                   placeholder="Enter your password" required>
+                        </div>
+
+                        <div class="form-group">
+                            <label>First Name</label>
+                            <input type="text" name="first_name" class="form-control" placeholder="Enter your firstname"
+                                   required>
+                        </div>
+
+                        <div class="form-group">
+                            <label>Last Name</label>
+                            <input type="text" name="last_name" class="form-control" placeholder="Enter your lastname"
+                                   required>
+                        </div>
+
+                        <div class="form-group tx-12">
+                            By clicking <strong>Create an account</strong> below, you agree to our terms of service and
+                            privacy statement.
+                        </div>
+
+                        <button type="submit" class="btn btn-brand-02 btn-block">Create Account</button>
+                    </form>
+
+                    <div class="divider-text">or</div>
+                    <div class="tx-13 mg-t-20 tx-center">
+                        Already have an account? <a href="{% url 'signin_user' %}">Sign In</a>
+                    </div>
+                </div>
+            </div><!-- sign-wrapper -->
+
+            <div class="media-body pd-y-30 pd-lg-x-50 pd-xl-x-60 align-items-center d-none d-lg-flex pos-relative">
+                <div class="mx-lg-wd-500 mx-xl-wd-550">
+                    <img src="https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?fm=jpg&q=60&w=3000&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxzZWFyY2h8Mnx8dHJhZGluZ3xlbnwwfHwwfHx8MA%3D%3D"
+                         class="img-fluid" alt="Stock Sign Up Image">
+                </div>
+
+            </div><!-- media-body -->
+        </div><!-- media -->
+    </div><!-- container -->
+</div><!-- content -->
+
+<footer class="footer">
+    <div>
+        <span>&copy; 2025 Theme v1.0.0. </span>
+        <span>Stock Website developed and maintained by Saqib</span>
+    </div>
+</footer>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  console.log("Signup JS loaded");  // Confirm script is executing
+
+  function getCSRFToken() {
+    return document.querySelector('[name=csrfmiddlewaretoken]').value;
+  }
+
+  $('#signup-form').submit(function (e) {
+    e.preventDefault();
+    const data = {
+      email: $('input[name="email"]').val(),
+      password: $('input[name="password"]').val(),
+      retypepassword: $('input[name="retypepassword"]').val(),
+      first_name: $('input[name="first_name"]').val(),
+      last_name: $('input[name="last_name"]').val()
+    };
+
+    fetch("", {
+      method: "POST",
+      headers: {
+        "X-Requested-With": "XMLHttpRequest",
+        "Content-Type": "application/json",
+        "X-CSRFToken": getCSRFToken()
+      },
+      body: JSON.stringify(data)
+    })
+    .then(response => response.json())
+    .then(res => {
+      console.log(res); // Inspect server response
+      if (res.status === "success") {
+        Swal.fire({
+          icon: "success",
+          title: "Success!",
+          text: res.message,
+          timer: 3000,
+          showConfirmButton: false
+        }).then(() => {
+          window.location.href = "{% url 'signin_user' %}";
+        });
+      } else {
+        Swal.fire({
+          icon: "error",
+          title: "Error!",
+          text: res.message,
+          timer: 3000,
+          showConfirmButton: false
+        });
+      }
+    });
+  });
+</script>
+
+{% endblock %}

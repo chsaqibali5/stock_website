@@ -1,0 +1,644 @@
+{% extends "base_header.html" %}
+{% load humanize %}
+
+{% block content %}
+{% include "header.html" %}
+
+{% load custom_filters %}
+
+<div class="container-fluid mt-4">
+    <!-- Stock Selection -->
+    <div class="card mb-4">
+        <div class="card-header">
+            <h5 class="mb-0">Stock Summary - {{ data.profile.name }} ({{ selected_symbol }})</h5>
+        </div>
+        <div class="card-body">
+            <form method="get" class="form-inline">
+                <div class="form-group mr-3 mb-2">
+                    <label for="symbol" class="mr-2">Stock Symbol:</label>
+                    <select class="form-control" id="symbol" name="symbol">
+                        {% for stock in all_stocks %}
+                            <option value="{{ stock }}" {% if stock == selected_symbol %}selected{% endif %}>{{ stock }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <button type="submit" class="btn btn-primary mb-2">Analyze</button>
+            </form>
+        </div>
+    </div>
+
+    {% if error %}
+        <div class="alert alert-danger">{{ error }}</div>
+    {% else %}
+        <!-- Market Information -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="mb-0">Market Information</h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-3">
+                        <div class="small">Current Price</div>
+                        <h3>${{ data.market.price|floatformat:2 }}</h3>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="small">Market Cap</div>
+                        <h3>${{ data.market.market_cap|intword }}</h3>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="small">P/E Ratio</div>
+                        <h3>{{ data.market.pe_ratio }}</h3>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="small">Beta</div>
+                        <h3>{{ data.market.beta }}</h3>
+                    </div>
+                </div>
+                <div class="row mt-3">
+                    <div class="col-md-3">
+                        <div class="small">52-Week High</div>
+                        <h4>${{ data.market.52_week_high|floatformat:2 }}</h4>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="small">52-Week Low</div>
+                        <h4>${{ data.market.52_week_low|floatformat:2 }}</h4>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="small">Volume</div>
+                        <h4>{{ data.market.volume|intcomma }}</h4>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="small">Avg Volume</div>
+                        <h4>{{ data.market.avg_volume|intcomma }}</h4>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="small">30-Day Volatility</div>
+                        <h4>{{ summary_data.volatility.30_day }}</h4>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="small">1-Year Volatility</div>
+                        <h4>{{ summary_data.volatility.1y }}</h4>
+                    </div>
+            
+                </div>
+            </div>
+        </div>
+
+        <!-- Performance Metrics -->
+        <div class="row mb-4">
+            <div class="col-md-6">
+                <div class="card h-100">
+                    <div class="card-header">
+                        <h5 class="mb-0">Performance Metrics</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="row text-center">
+                            <div class="col-4">
+                                <div class="small">1 Month</div>
+                                <h3 class="{% if summary_data.performance.1mo >= 0 %}text-success{% else %}text-danger{% endif %}">
+                                    {{ summary_data.performance.1mo|floatformat:2 }}%
+                                </h3>
+                            </div>
+                            <div class="col-4">
+                                <div class="small">YTD</div>
+                                <h3 class="{% if summary_data.performance.ytd >= 0 %}text-success{% else %}text-danger{% endif %}">
+                                    {{ summary_data.performance.ytd|floatformat:2 }}%
+                                </h3>
+                            </div>
+                            <div class="col-4">
+                                <div class="small">1 Year</div>
+                                <h3 class="{% if summary_data.performance.1y >= 0 %}text-success{% else %}text-danger{% endif %}">
+                                    {{ summary_data.performance.1y|floatformat:2 }}%
+                                </h3>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="col-md-6">
+                <div class="card h-100">
+                    <div class="card-header">
+                        <h5 class="mb-0">MACD Signals</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="row text-center">
+                            <div class="col-6">
+                                <div class="small">1-Month MACD</div>
+                                <h3 class="{% if summary_data.technical.1mo_macd.current >= 0 %}text-success{% else %}text-danger{% endif %}">
+                                    {{ summary_data.technical.1mo_macd.current|floatformat:4 }}
+                                </h3>
+                                <div class="small">Signal: {{ summary_data.technical.1mo_macd.signal|floatformat:4 }}</div>
+                            </div>
+                            <div class="col-6">
+                                <div class="small">1-Year MACD</div>
+                                <h3 class="{% if summary_data.technical.1y_macd.current >= 0 %}text-success{% else %}text-danger{% endif %}">
+                                    {{ summary_data.technical.1y_macd.current|floatformat:4 }}
+                                </h3>
+                                <div class="small">Signal: {{ summary_data.technical.1y_macd.signal|floatformat:4 }}</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Company Profile -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="mb-0">Company Profile</h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-4">
+                        <div class="small">Sector</div>
+                        <p class="font-weight-bold">{{ data.profile.sector }}</p>
+                        <div class="small">Industry</div>
+                        <p class="font-weight-bold">{{ data.profile.industry }}</p>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="small">Country</div>
+                        <p class="font-weight-bold">{{ data.profile.country }}</p>
+                        <div class="small">Employees</div>
+                        <p class="font-weight-bold">{{ data.profile.employees|intcomma }}</p>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="small">Website</div>
+                        <p><a href="{{ data.profile.website }}" target="_blank">{{ data.profile.website }}</a></p>
+                    </div>
+                </div>
+                <div class="mt-3">
+                    <div class="small">Description</div>
+                    <p>{{ data.profile.description }}</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Historical Data -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="mb-0">1-Year Historical Data</h5>
+            </div>
+            <div class="card-body">
+                <div class="chart-container" style="height: 400px;">
+                    <canvas id="historyChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- Add this at the top of your financial data section -->
+        <!-- <pre>{{ data.financials|pprint }}</pre>
+        <pre>{{ data.financial_metrics|pprint }}</pre> -->
+        <!-- Financial Data -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="mb-0">Financial Data</h5>
+            </div>
+            <div class="card-body">
+                <ul class="nav nav-tabs" id="financialTabs" role="tablist">
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link active" id="income-tab" data-bs-toggle="tab" 
+                                data-bs-target="#income" type="button" role="tab" 
+                                aria-controls="income" aria-selected="true">
+                            Income Statement
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="balance-tab" data-bs-toggle="tab" 
+                                data-bs-target="#balance" type="button" role="tab" 
+                                aria-controls="balance" aria-selected="false">
+                            Balance Sheet
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="cashflow-tab" data-bs-toggle="tab" 
+                                data-bs-target="#cashflow" type="button" role="tab" 
+                                aria-controls="cashflow" aria-selected="false">
+                            Cash Flow
+                        </button>
+                    </li>
+                </ul>
+                <div class="tab-content mt-3" id="financialTabsContent">
+                    <!-- Income Statement Tab -->
+                    <div class="tab-pane fade show active" id="income" role="tabpanel" aria-labelledby="income-tab">
+                        {% if data.financials.income %}
+                        <div class="table-responsive">
+                            <table class="table table-sm table-striped">
+                                <thead>
+                                    <tr>
+                                        <th>Metric</th>
+                                        {% for date in data.financials.income.keys %}
+                                            <th class="text-end">{{ date }}</th>
+                                        {% endfor %}
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for metric in data.financial_metrics.income %}
+                                        <tr>
+                                            <td>{{ metric }}</td>
+                                            {% for date, values in data.financials.income.items %}
+                                                <td class="text-end">
+                                                    {% if values|get_item:metric %}
+                                                        ${{ values|get_item:metric|intcomma }}
+                                                    {% else %}
+                                                        -
+                                                    {% endif %}
+                                                </td>
+                                            {% endfor %}
+                                        </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                        {% else %}
+                        <div class="alert alert-warning">No income statement data available</div>
+                        {% endif %}
+                    </div>
+                    
+                    <!-- Balance Sheet Tab -->
+                    <div class="tab-pane fade" id="balance" role="tabpanel" aria-labelledby="balance-tab">
+                        {% if data.financials.balance %}
+                        <div class="table-responsive">
+                            <table class="table table-sm table-striped">
+                                <thead>
+                                    <tr>
+                                        <th>Metric</th>
+                                        {% for date in data.financials.balance.keys %}
+                                            <th class="text-end">{{ date }}</th>
+                                        {% endfor %}
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for metric in data.financial_metrics.balance %}
+                                        <tr>
+                                            <td>{{ metric }}</td>
+                                            {% for date, values in data.financials.balance.items %}
+                                                <td class="text-end">
+                                                    {% if values|get_item:metric %}
+                                                        ${{ values|get_item:metric|intcomma }}
+                                                    {% else %}
+                                                        -
+                                                    {% endif %}
+                                                </td>
+                                            {% endfor %}
+                                        </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                        {% else %}
+                        <div class="alert alert-warning">No balance sheet data available</div>
+                        {% endif %}
+                    </div>
+                    
+                    <!-- Cash Flow Tab -->
+                    <div class="tab-pane fade" id="cashflow" role="tabpanel" aria-labelledby="cashflow-tab">
+                        {% if data.financials.cashflow %}
+                        <div class="table-responsive">
+                            <table class="table table-sm table-striped">
+                                <thead>
+                                    <tr>
+                                        <th>Metric</th>
+                                        {% for date in data.financials.cashflow.keys %}
+                                            <th class="text-end">{{ date }}</th>
+                                        {% endfor %}
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for metric in data.financial_metrics.cashflow %}
+                                        <tr>
+                                            <td>{{ metric }}</td>
+                                            {% for date, values in data.financials.cashflow.items %}
+                                                <td class="text-end">
+                                                    {% if values|get_item:metric %}
+                                                        ${{ values|get_item:metric|intcomma }}
+                                                    {% else %}
+                                                        -
+                                                    {% endif %}
+                                                </td>
+                                            {% endfor %}
+                                        </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                        {% else %}
+                        <div class="alert alert-warning">No cash flow data available</div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Analyst Ratings -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="mb-0">Analyst Ratings</h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-4 text-center">
+                        <div class="small">Target Price</div>
+                        <h3>${{ data.analysts.target_price|floatformat:2 }}</h3>
+                        
+                        <!-- Add summary statistics -->
+                        <div class="mt-3">
+                            <div class="small">Current Consensus</div>
+                            {% if data.analysts.ratings %}
+                                {% with latest=data.analysts.ratings.0 %}
+                                <div class="d-flex justify-content-between small">
+                                    <span>Strong Buy:</span>
+                                    <span>{{ latest.strong_buy }}</span>
+                                </div>
+                                <div class="d-flex justify-content-between small">
+                                    <span>Buy:</span>
+                                    <span>{{ latest.buy }}</span>
+                                </div>
+                                <div class="d-flex justify-content-between small">
+                                    <span>Hold:</span>
+                                    <span>{{ latest.hold }}</span>
+                                </div>
+                                <div class="d-flex justify-content-between small">
+                                    <span>Sell:</span>
+                                    <span>{{ latest.sell }}</span>
+                                </div>
+                                <div class="d-flex justify-content-between small">
+                                    <span>Strong Sell:</span>
+                                    <span>{{ latest.strong_sell }}</span>
+                                </div>
+                                {% endwith %}
+                            {% endif %}
+                        </div>
+                    </div>
+                    
+                    <div class="col-md-8">
+                        {% if data.analysts.ratings %}
+                            <table class="table table-sm">
+                                <thead class="thead-light">
+                                    <tr>
+                                        <th>Period</th>
+                                        <th class="text-center">Strong Buy</th>
+                                        <th class="text-center">Buy</th>
+                                        <th class="text-center">Hold</th>
+                                        <th class="text-center">Sell</th>
+                                        <th class="text-center">Strong Sell</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for rating in data.analysts.ratings %}
+                                    <tr>
+                                        <td>{{ rating.period }}</td>
+                                        <td class="text-center">{{ rating.strong_buy }}</td>
+                                        <td class="text-center">{{ rating.buy }}</td>
+                                        <td class="text-center">{{ rating.hold }}</td>
+                                        <td class="text-center">{{ rating.sell }}</td>
+                                        <td class="text-center">{{ rating.strong_sell }}</td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        {% else %}
+                            <div class="alert alert-info">No analyst rating data available</div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Options Data -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="mb-0">Options Data</h5>
+            </div>
+            <div class="card-body">
+                {% if data.options.expirations %}
+                    <div class="small mb-2">Available Expiration Dates:</div>
+                    <div class="d-flex flex-wrap">
+                        {% for date in data.options.expirations %}
+                            <span class="badge bg-secondary m-1">{{ date }}</span>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <p>No options data available</p>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Dividends & Splits -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="mb-0">Dividends & Splits</h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-6">
+                        <h6>Dividends</h6>
+                        <div class="small">Annual Dividend: ${{ data.dividends.annual|floatformat:2 }}</div>
+                        <div class="small">Yield: {{ data.dividends.yield|floatformat:2 }}%</div>
+                        {% if data.dividends.history %}
+                            <table class="table table-sm mt-2">
+                                <thead>
+                                    <tr>
+                                        <th>Date</th>
+                                        <th>Amount</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for date, amount in data.dividends.history.items %}
+                                    <tr>
+                                        <td>{{ date }}</td>
+                                        <td>${{ amount|floatformat:2 }}</td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        {% endif %}
+                    </div>
+                    <div class="col-md-6">
+                        <h6>Stock Splits</h6>
+                        {% if data.splits %}
+                            <table class="table table-sm">
+                                <thead>
+                                    <tr>
+                                        <th>Date</th>
+                                        <th>Ratio</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for date, ratio in data.splits.items %}
+                                    <tr>
+                                        <td>{{ date }}</td>
+                                        <td>1:{{ ratio|floatformat:0 }}</td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        {% else %}
+                            <p>No stock splits in history</p>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Basic Info Card -->
+        <!-- <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="mb-0">{{ summary_data.basic_info.name }} ({{ summary_data.basic_info.symbol }})</h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-3 text-center">
+                        <h2>${{ summary_data.basic_info.price }}</h2>
+                        <div class="small">Current Price</div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="small">Sector</div>
+                        <div class="font-weight-bold">{{ summary_data.basic_info.sector }}</div>
+                        <div class="small mt-2">Industry</div>
+                        <div class="font-weight-bold">{{ summary_data.basic_info.industry }}</div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="small">Market Cap</div>
+                        <div class="font-weight-bold">${{ summary_data.basic_info.market_cap|intword }}</div>
+                        <div class="small mt-2">P/E Ratio</div>
+                        <div class="font-weight-bold">{{ summary_data.basic_info.pe_ratio }}</div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="small">30-Day Volatility</div>
+                        <div class="font-weight-bold">{{ summary_data.volatility.30_day }}%</div>
+                        <div class="small mt-2">1-Year Volatility</div>
+                        <div class="font-weight-bold">{{ summary_data.volatility.1y }}%</div>
+                    </div>
+                </div>
+            </div>
+        </div> -->
+
+        
+
+        <!-- Price Charts -->
+        <!-- <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="mb-0">Price Charts</h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="chart-container" style="height: 300px;">
+                            <canvas id="oneMonthChart"></canvas>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="chart-container" style="height: 300px;">
+                            <canvas id="oneYearChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div> -->
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+
+<script>
+$(document).ready(function() {
+    // Initialize tabs
+    var financialTabs = new bootstrap.Tab(document.getElementById('income-tab'));
+    
+    // You can also add this to handle tab changes if needed
+    $('#financialTabs button').click(function (e) {
+        e.preventDefault()
+        $(this).tab('show')
+    });
+    {% if not error %}
+    const data = JSON.parse('{{ data_json|escapejs }}');
+    
+    // Historical Price Chart
+    new Chart(
+        document.getElementById('historyChart').getContext('2d'),
+        {
+            type: 'line',
+            data: {
+                labels: data.history.dates,
+                datasets: [{
+                    label: 'Price',
+                    data: data.history.prices,
+                    borderColor: '#6c8ebf',
+                    borderWidth: 2,
+                    fill: false
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: false
+                    }
+                }
+            }
+        }
+    );
+
+    const summaryData = JSON.parse('{{ summary_data_json|escapejs }}');
+    console.log(summaryData.chart_data_1mo);
+    // 1-Month Price Chart
+    new Chart(
+        document.getElementById('oneMonthChart').getContext('2d'),
+        {
+            type: 'line',
+            data: {
+                labels: summaryData.chart_data_1mo.dates,
+                datasets: [{
+                    label: '1-Month Price',
+                    data: summaryData.chart_data_1mo.prices,
+                    borderColor: '#6c8ebf',
+                    borderWidth: 2,
+                    fill: false
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false }
+                }
+            }
+        }
+    );
+    
+    // 1-Year Price Chart
+    new Chart(
+        document.getElementById('oneYearChart').getContext('2d'),
+        {
+            type: 'line',
+            data: {
+                labels: summaryData.chart_data_1y.dates,
+                datasets: [{
+                    label: '1-Year Price',
+                    data: summaryData.chart_data_1y.prices,
+                    borderColor: '#4CAF50',
+                    borderWidth: 2,
+                    fill: false
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false }
+                }
+            }
+        }
+    );
+    {% endif %}
+});
+</script>
+{% endblock %}
